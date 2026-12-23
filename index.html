@@ -47,13 +47,19 @@
       <p><strong>Neurology consultation</strong><br><span id="current-date">March 23, 2027</span><br>Neurology Clinic</p>
       <p class="muted">Illustrative appointment details for the prototype. Your real appointment is not read or changed.</p>
     </section>
+    <section class="card" aria-labelledby="history-heading">
+      <h2 id="history-heading">Health history: labs and vitals</h2>
+      <p id="history-note" class="muted">Sample history for this demo only.</p>
+      <ol id="health-history"></ol>
+      <p id="history-empty" hidden>No lab or vital observations are available.</p>
+    </section>
     <section class="card" aria-labelledby="preferences-heading">
       <h2 id="preferences-heading">Your preferences</h2>
       <p class="muted">These choices are saved in this browser on this device.</p>
       <div class="preferences">
         <div><label for="day">Days</label><select id="day"><option value="weekdays">Weekdays</option><option value="anyday">Any day</option></select></div>
         <div><label for="time">Time</label><select id="time"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="anytime">Any time</option></select></div>
-        <div><label for="place">Location</label><select id="place"><option value="clinic">Neurology Clinic</option><option value="anyplace">Any location</option></select></div>
+        <div><label for="place">Location</label><select id="place"><option value="anyplace">Any location</option><option value="neurology">Neurology Clinic</option><option value="cardiology">Cardiology Clinic</option></select></div>
       </div>
       <p><button id="save" type="button">Save preferences</button> <span id="pref-status" class="muted" role="status"></span></p>
     </section>
@@ -70,9 +76,9 @@
 </main>
 <script>
   var sampleSlots = [
-    { id:"slot-a", day:"2027-01-12", time:"10:30 AM", period:"morning", place:"clinic", location:"Neurology Clinic" },
-    { id:"slot-b", day:"2027-02-04", time:"2:00 PM", period:"afternoon", place:"clinic", location:"Neurology Clinic" },
-    { id:"slot-c", day:"2027-02-18", time:"9:15 AM", period:"morning", place:"clinic", location:"Neurology Clinic" }
+    { id:"slot-a", day:"2027-01-12", time:"10:30 AM", period:"morning", place:"neurology", location:"Neurology Clinic" },
+    { id:"slot-b", day:"2027-02-04", time:"2:00 PM", period:"afternoon", place:"cardiology", location:"Cardiology Clinic" },
+    { id:"slot-c", day:"2027-02-18", time:"9:15 AM", period:"morning", place:"neurology", location:"Neurology Clinic" }
   ];
   var acceptedSlot = "";
 
@@ -83,6 +89,7 @@
     document.getElementById("greeting").textContent = "My Earlier Appointment";
     loadPreferences();
     renderSlots();
+    renderHistory(sampleHistory, true);
   }
 
   // This completes existing SMART sign-in and reads the authorized Patient for a personalized greeting only.
@@ -98,6 +105,8 @@
         document.getElementById("loading").hidden = true;
         showDemo();
         document.getElementById("greeting").textContent = "Hello, " + formatName(patient) + ".";
+        document.getElementById("history-note").textContent = "Observation history returned for this signed-in patient.";
+        loadPatientHistory(client, client.patient.id);
       });
     }).catch(function () {
       document.getElementById("loading").hidden = true;
@@ -159,10 +168,52 @@
     acceptedSlot = slot.id;
     var status = document.getElementById("action-status");
     status.hidden = false;
-    status.textContent = "Sample opening selected for " + formatDate(slot.day) + " at " + slot.time + ". This was not booked. Your current appointment remains unchanged; contact your clinic to request a real change.";
+    status.textContent = "Simulated clinic response: The clinic has been notified of your intent to change the appointment and will accept the requested change. A clinic representative will follow up by phone to confirm. Demo only: no clinic was contacted and no appointment was booked; your current appointment remains unchanged.";
     renderSlots();
   }
 
+  var sampleHistory = [
+    { date:"2026-11-18", category:"Vitals", name:"Blood pressure", value:"122/78 mmHg" },
+    { date:"2026-10-30", category:"Labs", name:"HDL cholesterol", value:"54 mg/dL" },
+    { date:"2026-10-30", category:"Labs", name:"LDL cholesterol", value:"108 mg/dL" },
+    { date:"2026-09-12", category:"Vitals", name:"Body height", value:"168 cm" }
+  ];
+
+  // This searches Observation records using the authorized Patient id and reads lab and vital history without changing records.
+  function loadPatientHistory(client, patientId) {
+    client.request("Observation?patient=" + encodeURIComponent(patientId) + "&_count=100").then(function (bundle) {
+      var observations = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+      var rows = observations.map(function (item) {
+        var categoryCodes = (item.category || []).reduce(function (all, category) { return all.concat((category.coding || []).map(function (coding) { return coding.code; })); }, []);
+        var codes = item.code && item.code.coding || [];
+        var vitalCodes = ["8302-2", "8306-3", "8310-5", "8867-4", "9279-1", "8480-6", "8462-4", "85354-9", "59408-5", "2708-6"];
+        var isVital = categoryCodes.indexOf("vital-signs") >= 0 || codes.some(function (coding) { return vitalCodes.indexOf(coding.code) >= 0; });
+        var isLab = categoryCodes.indexOf("laboratory") >= 0;
+        if (!isVital && !isLab) return null;
+        var quantity = item.valueQuantity;
+        var value = quantity && quantity.value != null ? String(quantity.value) + (quantity.unit ? " " + quantity.unit : (quantity.code ? " " + quantity.code : "")) : "Value not recorded";
+        if (item.component && item.component.length) value = item.component.map(function (component) { var q = component.valueQuantity; var label = (component.code && component.code.text) || (component.code && component.code.coding && component.code.coding[0] && component.code.coding[0].display) || "Component"; return label + " " + (q && q.value != null ? q.value + (q.unit ? " " + q.unit : "") : "Not recorded"); }).join(" / ");
+        var name = (item.code && item.code.text) || (codes[0] && (codes[0].display || codes[0].code)) || "Observation";
+        return { date:item.effectiveDateTime || item.issued || "", category:isVital ? "Vitals" : "Labs", name:name, value:value };
+      }).filter(Boolean);
+      renderHistory(rows, false);
+    }).catch(function () {
+      document.getElementById("history-note").textContent = "We could not load lab and vital history. Your appointment demo is still available.";
+    });
+  }
+
+  // This sorts sample or FHIR lab and vital entries by date, newest first, and writes text safely into the history list.
+  function renderHistory(rows, isSample) {
+    var list = document.getElementById("health-history"); list.textContent = "";
+    rows.sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
+    document.getElementById("history-empty").hidden = rows.length > 0;
+    rows.forEach(function (row) {
+      var item = document.createElement("li");
+      var date = row.date ? new Date(row.date).toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" }) : "Date not recorded";
+      item.textContent = date + " · " + row.category + " · " + row.name + ": " + row.value + (isSample ? " (sample)" : "");
+      list.appendChild(item);
+    });
+  }
   // This reads the weekday for a sample slot date so the weekday preference can filter the demo openings.
   function isWeekday(dateText) {
     var day = new Date(dateText + "T12:00:00").getDay();
