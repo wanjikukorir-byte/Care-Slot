@@ -3,205 +3,192 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Patient record | SMART Patient App</title>
+  <title>My Earlier Appointment | CareSlot</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
-    :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172b3a; background: #f4f7f8; }
+    :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #173047; background: #f2f6f8; }
     * { box-sizing: border-box; }
     body { margin: 0; font-size: 1rem; line-height: 1.55; }
-    main { width: min(100% - 2rem, 48rem); margin: 0 auto; padding: 2rem 0 3rem; }
-    h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.2; margin: 0 0 1.25rem; }
-    h2 { font-size: 1.25rem; margin: 0 0 1rem; }
-    section { background: #fff; border: 1px solid #cbd6dc; border-radius: .75rem; padding: 1.25rem; margin-top: 1rem; }
-    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem 1.25rem; margin: 0; }
-    dt { font-size: .9rem; color: #425766; font-weight: 650; }
-    dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
-    .results { margin: 0; }
-    .result { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: .75rem; padding: .9rem 0; border-top: 1px solid #d8e0e4; }
-    .result:first-child { border-top: 0; padding-top: 0; }
-    .result dt { font-size: 1rem; }
-    .result dd { margin: 0; }
-    .date { display: block; margin-top: .15rem; color: #425766; font-size: .9rem; }
-    a { color: #064f78; }
-    .error { border-left: .3rem solid #a12c24; padding-left: .8rem; }
+    main { max-width: 48rem; width: calc(100% - 2rem); margin: auto; padding: 1.5rem 0 3rem; }
+    header { margin-bottom: 1.25rem; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.35rem); line-height: 1.2; margin: 0 0 .35rem; }
+    h2 { font-size: 1.2rem; margin: 0 0 .8rem; }
+    p { margin: .4rem 0 .8rem; }
+    .card { background: #fff; border: 1px solid #c8d5dd; border-radius: .8rem; padding: 1.2rem; margin: 1rem 0; }
+    .eyebrow { font-size: .85rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #36566d; }
+    .appointment-title { font-weight: 700; font-size: 1.15rem; }
+    .status { font-weight: 700; }
+    .notice { background: #eef6fb; border-left: .3rem solid #17648a; padding: .8rem 1rem; }
+    .slot { border: 2px solid #17648a; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+    .slot-date { font-size: 1.25rem; font-weight: 750; }
+    button, select, input { font: inherit; }
+    button { background: #075985; color: white; border: 2px solid #075985; border-radius: .45rem; padding: .65rem 1rem; cursor: pointer; font-weight: 700; }
+    button:hover { background: #064568; }
+    button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #d18a00; outline-offset: 3px; }
+    label { display: block; font-weight: 650; margin: .75rem 0 .25rem; }
+    select { width: 100%; max-width: 24rem; padding: .55rem; border: 1px solid #657b89; border-radius: .35rem; background: white; color: #173047; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem 1rem; }
+    .muted { color: #405968; }
+    .error { color: #7b211c; border-left: .3rem solid #a62c24; padding-left: .8rem; }
+    a { color: #075985; }
     [hidden] { display: none !important; }
-    @media (max-width: 32rem) { main { width: min(100% - 1.25rem, 48rem); padding-top: 1.25rem; } section { padding: 1rem; } .result { grid-template-columns: 1fr; gap: .2rem; } }
+    @media (max-width: 30rem) { main { width: calc(100% - 1.25rem); padding-top: 1rem; } .card { padding: 1rem; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>Patient record</h1>
-    <section id="signed-out" aria-labelledby="welcome-heading">
-      <h2 id="welcome-heading">Welcome</h2>
-      <p>Sign in to view your patient record.</p>
-      <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
-    </section>
-    <section id="record" hidden aria-labelledby="patient-heading">
-      <h2 id="patient-heading">Patient</h2>
-      <dl>
-        <div><dt>Name</dt><dd id="patient-name">Loading…</dd></div>
-        <div><dt>Gender</dt><dd id="patient-gender">Loading…</dd></div>
-        <div><dt>Birth date</dt><dd id="patient-birth-date">Loading…</dd></div>
-        <div><dt>Age</dt><dd id="patient-age">Loading…</dd></div>
-      </dl>
-    </section>
-    <section id="results-panel" hidden aria-labelledby="results-heading">
-      <h2 id="results-heading">Recent results</h2>
-      <p id="results-loading" role="status">Loading recent results…</p>
-      <p id="results-empty" hidden>The sandbox patient has no matching observations.</p>
-      <dl class="results" id="results-list" hidden>
-        <div class="result"><dt>Height</dt><dd id="height-value">Not recorded</dd></div>
-        <div class="result"><dt>Blood pressure</dt><dd id="bp-value">Not recorded</dd></div>
-        <div class="result"><dt>HDL</dt><dd id="hdl-value">Not recorded</dd></div>
-        <div class="result"><dt>LDL</dt><dd id="ldl-value">Not recorded</dd></div>
-      </dl>
-      <p id="observation-error" class="error" role="alert" hidden></p>
-    </section>
-    <p id="identity-error" class="error" role="alert" hidden></p>
-    <p id="auth-error" class="error" role="alert" hidden></p>
-    <p id="signed-in-links" hidden><a href="./" id="sign-out">Sign out</a></p>
+    <header>
+      <h1>My Earlier Appointment</h1>
+      <p id="greeting">Loading your patient record…</p>
+    </header>
+    <p id="loading" role="status">Connecting securely…</p>
+    <p id="page-error" class="error" role="alert" hidden></p>
+
+    <div id="app" hidden>
+      <section class="card" aria-labelledby="current-heading">
+        <h2 id="current-heading">Your current appointment</h2>
+        <p class="appointment-title">Neurology consultation</p>
+        <p><strong>Date:</strong> <span id="current-date"></span><br><strong>Location:</strong> Neurology Clinic</p>
+        <p class="muted">Example appointment details for this prototype. They are not read from or saved to your healthcare system.</p>
+      </section>
+
+      <section class="card" aria-labelledby="search-heading">
+        <h2 id="search-heading">Earlier appointment search</h2>
+        <p class="status" id="search-status">Active</p>
+        <p id="search-copy">Looking for an earlier appointment matching your preferences.</p>
+        <p class="notice">This prototype uses a sample opening. It does not monitor clinic schedules or send notifications.</p>
+
+        <div class="slot" id="slot-card">
+          <p class="eyebrow">Earlier slot found · Sample</p>
+          <p class="slot-date" id="slot-date"></p>
+          <p>10:30 AM · Neurology Clinic</p>
+          <p id="weeks-earlier" class="muted"></p>
+          <button type="button" id="accept-slot">Accept sample opening</button>
+        </div>
+        <p id="confirmation" class="notice" role="status" hidden></p>
+        <p id="decline-area"><button type="button" id="decline-slot">Decline sample opening</button></p>
+      </section>
+
+      <section class="card" aria-labelledby="preferences-heading">
+        <h2 id="preferences-heading">Your preferences</h2>
+        <p class="muted">Saved in this browser for this prototype only.</p>
+        <div class="grid">
+          <div><label for="day-preference">Preferred days</label><select id="day-preference"><option>Weekdays</option><option>Any day</option></select></div>
+          <div><label for="time-preference">Preferred time</label><select id="time-preference"><option>Morning</option><option>Afternoon</option><option>Any time</option></select></div>
+          <div><label for="location-preference">Preferred location</label><select id="location-preference"><option>Neurology Clinic</option><option>Any location</option></select></div>
+        </div>
+        <p><button type="button" id="save-preferences">Save preferences</button></p>
+        <p id="preferences-status" class="muted" role="status"></p>
+      </section>
+      <p><a href="./" id="sign-out">Sign out</a></p>
+    </div>
   </main>
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var sampleCurrentDate = new Date(2027, 2, 23);
+    var sampleEarlierDate = new Date(2027, 0, 12);
 
-    // This completes the existing SMART authorization flow and hands the authorized client to the patient record loader.
-    FHIR.oauth2.ready().then(loadPatientRecord).catch(function () {
-      if (cameBackFromAuth) showAuthError();
+    // This completes SMART sign-in and reads only the authorized Patient so the page can greet the signed-in patient.
+    FHIR.oauth2.ready().then(function (client) {
+      return client.patient.read().then(function (patient) {
+        document.getElementById("greeting").textContent = "Hello, " + formatName(patient) + ".";
+        document.getElementById("loading").hidden = true;
+        document.getElementById("app").hidden = false;
+        showSampleAppointments();
+        loadPreferences();
+      });
+    }).catch(function () {
+      document.getElementById("loading").hidden = true;
+      if (cameBackFromAuth) {
+        showPageError("Sign-in or patient record loading did not complete. Please return to the sign-in page and try again.");
+      } else {
+        document.getElementById("loading").textContent = "Sign in to view your earlier appointment page.";
+      }
     });
 
-    // This reads the authorized Patient, then requests Observations using that patient's id so identity remains visible if the search fails.
-    function loadPatientRecord(client) {
-      document.getElementById("signed-out").hidden = true;
-      document.getElementById("record").hidden = false;
-      document.getElementById("results-panel").hidden = false;
-      document.getElementById("signed-in-links").hidden = false;
-      client.patient.read().then(function (patient) {
-        showPatient(patient);
-        loadObservations(client, client.patient.id);
-      }).catch(function () {
-        document.getElementById("identity-error").hidden = false;
-        document.getElementById("identity-error").textContent = "We could not load the patient record. Please sign in again.";
-      });
-    }
-
-    // This searches only the signed-in patient's requested LOINC Observation codes and shows the latest effective result.
-    function loadObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
-      var query = "Observation?patient=" + encodeURIComponent(patientId) + "&code="
-        + encodeURIComponent(codes.map(function (code) { return "http://loinc.org|" + code; }).join(",")) + "&_count=100";
-      client.request(query).then(function (bundle) {
-        var observations = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        document.getElementById("results-loading").hidden = true;
-        if (!observations.length) { document.getElementById("results-empty").hidden = false; return; }
-        document.getElementById("results-list").hidden = false;
-        renderResults(observations);
-      }).catch(function () {
-        document.getElementById("results-loading").hidden = true;
-        var error = document.getElementById("observation-error");
-        error.hidden = false;
-        error.textContent = "Recent results could not be loaded. Your patient identity is still available.";
-      });
-    }
-
-    // This reads Patient name, gender, and birthDate so identity appears before recent results.
-    function showPatient(patient) {
-      document.getElementById("patient-name").textContent = formatName(patient);
-      document.getElementById("patient-gender").textContent = patient.gender || "Not recorded";
-      document.getElementById("patient-birth-date").textContent = patient.birthDate || "Not recorded";
-      document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
-    }
-
-    // This reads Observation code, valueQuantity, blood pressure components, effectiveDateTime, and issued to render the newest row values.
-    function renderResults(observations) {
-      var latest = {};
-      observations.forEach(function (observation) {
-        var date = observation.effectiveDateTime || observation.issued || "";
-        (observation.code && observation.code.coding || []).forEach(function (coding) {
-          if (!coding || coding.system !== "http://loinc.org") return;
-          var code = coding.code;
-          if (["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"].indexOf(code) < 0) return;
-          if (!latest[code] || date > (latest[code].effectiveDateTime || latest[code].issued || "")) latest[code] = observation;
-        });
-      });
-      setResult("height-value", quantityFor(latest["8302-2"]), latest["8302-2"]);
-      setResult("hdl-value", quantityFor(latest["2085-9"]), latest["2085-9"]);
-      setResult("ldl-value", quantityFor(latest["13457-7"]), latest["13457-7"]);
-      var panel = latest["85354-9"];
-      var systolic = componentQuantity(panel, "8480-6") || quantityFor(latest["8480-6"]);
-      var diastolic = componentQuantity(panel, "8462-4") || quantityFor(latest["8462-4"]);
-      var bpNode = document.getElementById("bp-value");
-      if (systolic && diastolic) {
-        bpNode.textContent = systolic.text + " / " + diastolic.text;
-        var bpDate = (panel && (panel.effectiveDateTime || panel.issued)) || (latest["8480-6"] && (latest["8480-6"].effectiveDateTime || latest["8480-6"].issued)) || (latest["8462-4"] && (latest["8462-4"].effectiveDateTime || latest["8462-4"].issued));
-        if (bpDate) appendDate(bpNode, bpDate);
-      }
-    }
-
-    // This reads a result's valueQuantity.value and unit (or code) to display the number together with its unit.
-    function quantityFor(observation) {
-      var quantity = observation && observation.valueQuantity;
-      if (!quantity || quantity.value == null) return null;
-      return { text: String(quantity.value) + (quantity.unit ? " " + quantity.unit : (quantity.code ? " " + quantity.code : "")) };
-    }
-
-    // This reads the requested systolic or diastolic component code and valueQuantity from a blood pressure panel.
-    function componentQuantity(observation, code) {
-      var components = observation && observation.component || [];
-      for (var i = 0; i < components.length; i += 1) {
-        var codings = components[i].code && components[i].code.coding || [];
-        if (codings.some(function (coding) { return coding.code === code && coding.system === "http://loinc.org"; })) return quantityFor({ valueQuantity: components[i].valueQuantity });
-      }
-      return null;
-    }
-
-    // This fills a result row with its quantity or Not recorded and displays the result date when available.
-    function setResult(id, quantity, observation) {
-      var node = document.getElementById(id);
-      node.textContent = quantity ? quantity.text : "Not recorded";
-      var date = observation && (observation.effectiveDateTime || observation.issued);
-      if (quantity && date) appendDate(node, date);
-    }
-
-    // This adds a readable date under a result value.
-    function appendDate(node, date) {
-      var small = document.createElement("span");
-      small.className = "date";
-      small.textContent = "Date: " + date.slice(0, 10);
-      node.appendChild(small);
-    }
-
-    // This formats the Patient name list safely when given or family name fields are missing.
+    // This formats the FHIR Patient name list safely even when given or family names are absent.
     function formatName(patient) {
       var names = Array.isArray(patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names[0];
-      if (!name) return "Not recorded";
+      if (!name) return "there";
       if (name.text) return name.text;
       var given = Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Not recorded";
+      return (given + " " + (name.family || "")).trim() || "there";
     }
 
-    // This reads birthDate and calculates whole years for the patient identity section.
-    function formatAge(birthDate) {
-      if (!birthDate) return "Not recorded";
-      var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
-      if (!year || Number.isNaN(year)) return "Not recorded";
-      var today = new Date();
-      var age = today.getFullYear() - year;
-      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
+    // This displays the illustrative current appointment and sample earlier opening, with an approximate time saved.
+    function showSampleAppointments() {
+      document.getElementById("current-date").textContent = formatDate(sampleCurrentDate);
+      document.getElementById("slot-date").textContent = formatDate(sampleEarlierDate);
+      var weeks = Math.max(0, Math.round((sampleCurrentDate - sampleEarlierDate) / (7 * 24 * 60 * 60 * 1000)));
+      document.getElementById("weeks-earlier").textContent = weeks + " weeks earlier than your current appointment";
     }
 
-    // This shows a plain language sign-in error when SMART authorization cannot finish.
-    function showAuthError() {
-      var node = document.getElementById("auth-error");
+    // This saves the selected days, time, and location in local browser storage for the prototype preference summary.
+    function savePreferences() {
+      var preferences = {
+        days: document.getElementById("day-preference").value,
+        time: document.getElementById("time-preference").value,
+        location: document.getElementById("location-preference").value
+      };
+      try {
+        localStorage.setItem("careslot-demo-preferences", JSON.stringify(preferences));
+        document.getElementById("preferences-status").textContent = "Preferences saved on this device: " + preferences.days + " · " + preferences.time + " · " + preferences.location + ".";
+      } catch (error) {
+        document.getElementById("preferences-status").textContent = "Preferences could not be saved in this browser.";
+      }
+    }
+
+    // This reads the browser's saved demo preferences and shows the patient what the prototype will use.
+    function loadPreferences() {
+      try {
+        var saved = JSON.parse(localStorage.getItem("careslot-demo-preferences") || "null");
+        if (!saved) return;
+        setSelectValue("day-preference", saved.days);
+        setSelectValue("time-preference", saved.time);
+        setSelectValue("location-preference", saved.location);
+        document.getElementById("preferences-status").textContent = "Saved preferences: " + saved.days + " · " + saved.time + " · " + saved.location + ".";
+      } catch (error) {
+        document.getElementById("preferences-status").textContent = "Saved preferences could not be loaded.";
+      }
+    }
+
+    // This restores a saved preference only when its value is one of the available form choices.
+    function setSelectValue(id, value) {
+      var select = document.getElementById(id);
+      for (var i = 0; i < select.options.length; i += 1) {
+        if (select.options[i].value === value) { select.value = value; return; }
+      }
+    }
+
+    // This formats an example date for the sample appointment card.
+    function formatDate(date) {
+      return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    }
+
+    // This displays a plain language page error while keeping the page readable.
+    function showPageError(message) {
+      var node = document.getElementById("page-error");
       node.hidden = false;
-      node.textContent = "Sign-in could not be completed. Please try signing in again.";
+      node.textContent = message;
     }
 
+    document.getElementById("save-preferences").addEventListener("click", savePreferences);
+    document.getElementById("accept-slot").addEventListener("click", function () {
+      document.getElementById("confirmation").textContent = "Sample accepted. No real appointment was booked or changed; your original appointment remains unchanged.";
+      document.getElementById("confirmation").hidden = false;
+      document.getElementById("search-status").textContent = "Sample accepted";
+      document.getElementById("search-copy").textContent = "This was a demo action only. Contact your clinic to change a real appointment.";
+      document.getElementById("slot-card").hidden = true;
+      document.getElementById("decline-area").hidden = true;
+    });
+    document.getElementById("decline-slot").addEventListener("click", function () {
+      document.getElementById("confirmation").textContent = "Sample opening declined. Your current appointment is unchanged.";
+      document.getElementById("confirmation").hidden = false;
+      document.getElementById("slot-card").hidden = true;
+      document.getElementById("decline-area").hidden = true;
+    });
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
