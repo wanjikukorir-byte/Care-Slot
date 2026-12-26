@@ -86,7 +86,7 @@ Use only synthetic sandbox or demo data for development, screenshots, and record
 
 The app has no clinic scheduling connection. Available history depends on the sandbox and the first Observation search page. The health link is an unencrypted prototype and should never contain real patient information.
 
-## Requirement 6 — Kill the Clipboard
+## Requirement 6 — "Kill the Clipboard"
 
 The patient can select **Create health link** at the bottom of the app. CareSlot builds a link containing the name, gender, birth date, and up to 12 recent dated lab and vital readings. The QR code encodes the link when it fits. **Copy link** provides another way to open it.
 
