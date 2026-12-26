@@ -29,7 +29,7 @@ For a separate walkthrough of the interface, select **Explore the interactive de
 | [index.html](index.html) | Receives the authorization return and displays the app, history, trends, and shared snapshot view. |
 | [health.html](health.html) | Checks the static site connection. |
 
-## Requirement 1 — Working app and clear purpose
+## Requirement 1: Working app and clear purpose
 
 CareSlot helps patients waiting for a specialist appointment explore how an earlier opening could fit their preferences. They can choose days, times, and location, save those choices in their browser, and review matching sample openings.
 
@@ -37,7 +37,7 @@ Beyond the SMART sign-in starter, CareSlot adds preference filtering, lab and vi
 
 Appointment details and openings are examples. CareSlot does not contact clinics, monitor live schedules, send notifications, or book or change appointments.
 
-## Requirement 2 — FHIR data retrieval and use
+## Requirement 2: FHIR data retrieval and use
 
 CareSlot requests two FHIR R4 resource types from the SMART Health IT sandbox.
 
@@ -48,7 +48,7 @@ The app reads observation codes, categories, values, units, components, and date
 
 The appointment examples and preference filtering use local data. A future clinic connection could use `Appointment`, `Schedule`, and `Slot` to find potential earlier openings and follow the clinic's supported booking process. The original appointment should remain active until the clinic confirms a replacement.
 
-## Requirement 3 — SMART workflow and settings
+## Requirement 3: SMART workflow and settings
 
 The app uses the [FHIR client JavaScript library](https://www.npmjs.com/package/fhirclient) version 3.0.1 from a CDN.
 
@@ -74,19 +74,19 @@ launch/patient openid fhirUser patient/Patient.read patient/Observation.read
 
 See [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) for the protocol.
 
-## Requirement 4 — Accurate and understandable information
+## Requirement 4: Accurate and understandable information
 
 The history view uses measurement names, dates, values, and units when available. The dashboard orders matching readings by date. Missing values and empty selections receive text messages. A missing record does not establish that a patient has no condition.
 
 The app labels demo readings as samples. When the Observation request fails, the history note explains that sample history is shown. Scheduling examples are labeled as samples. The dashboard presents recorded values and does not diagnose conditions or recommend treatment.
 
-## Requirement 5 — Responsible development
+## Requirement 5: Responsible development
 
 Use only synthetic sandbox or demo data for development, screenshots, and recordings. Keep passwords, authorization codes, access tokens, and secrets out of the repository and submitted materials. The app uses a public client ID without embedding a client secret. The FHIR client library handles authorized requests in the browser.
 
 The app has no clinic scheduling connection. Available history depends on the sandbox and the first Observation search page. The health link is an unencrypted prototype and should never contain real patient information.
 
-## Requirement 6 — "Kill the Clipboard"
+## Requirement 6: "Kill the Clipboard"
 
 The patient can select **Create health link** at the bottom of the app. CareSlot builds a link containing the name, gender, birth date, and up to 12 recent dated lab and vital readings. The QR code encodes the link when it fits. **Copy link** provides another way to open it.
 
